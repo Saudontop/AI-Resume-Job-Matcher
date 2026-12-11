@@ -8,3 +8,7 @@ textColor = "#1F2937"
 
 [browser]
 gatherUsageStats = false
+
+[client]
+# يخفي أدوات المطوّر (Deploy، إعدادات Streamlit) عن الزوار
+toolbarMode = "minimal"

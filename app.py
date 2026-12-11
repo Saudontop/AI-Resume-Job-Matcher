@@ -29,6 +29,9 @@ st.markdown(
     """
 <style>
 .block-container {max-width: 1100px; padding-top: 2rem;}
+/* إخفاء عناصر Streamlit الافتراضية اللي مالها داعي للزوار */
+[data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"], footer {display: none !important;}
+header[data-testid="stHeader"] {background: transparent;}
 .stApp [data-testid="stMarkdownContainer"], .stTextArea, .stAlert, [data-testid="stSidebar"] {
     direction: rtl; text-align: right;
 }
