@@ -105,15 +105,14 @@ with st.sidebar:
 
     gemini_consent = False
     if engine == "gemini":
-        st.warning(
-            "⚠️ Gemini يرسل نص السيرة ووصف الوظيفة إلى Google. في الخطة المجانية، "
-            "Google تستخدم المحتوى لتحسين منتجاتها. لا ترفع سيرة فيها معلومات حساسة."
+        # تنبيه الخصوصية يبقى (من حق المستخدم يعرف وين تروح بياناته)، بس بشكل هادئ
+        st.caption(
+            "🔒 مع Gemini يُرسل النص إلى Google، وفي الخطة المجانية قد يُستخدم لتحسين منتجاتها. "
+            "لا ترفع معلومات حساسة."
         )
-        gemini_consent = st.checkbox("فهمت وأوافق على الإرسال إلى Google")
+        gemini_consent = st.checkbox("أوافق على الإرسال إلى Google")
         used = st.session_state.get("gemini_used", 0)
-        st.caption(f"المحاولات المتبقية في هذه الجلسة: {GEMINI_LIMIT_PER_SESSION - used} من {GEMINI_LIMIT_PER_SESSION}")
-    if not ready and not key:
-        st.caption("⚪ Ollama غير شغال ومفتاح Gemini غير مضاف، فالتحليل بالكلمات المفتاحية فقط.")
+        st.caption(f"المحاولات المتبقية: {GEMINI_LIMIT_PER_SESSION - used} من {GEMINI_LIMIT_PER_SESSION}")
     st.divider()
     if st.button("🧪 جرّب بالبيانات الوهمية", width="stretch"):
         st.session_state.job_text = (SAMPLES / "fake_job.txt").read_text(encoding="utf-8")
@@ -248,14 +247,14 @@ if result:
             st.success("✔ التحقق: النتيجة سليمة وكل الاقتباسات موجودة حرفيًا في السيرة.")
         else:
             st.error("التحقق فشل:\n\n" + "\n".join(f"- {e}" for e in result.validation_errors))
-        for note in result.notes:
-            st.warning(note)
+        # الملاحظات التقنية (رجوع للكلمات المفتاحية، حد Gemini...) ما تُعرض للزوار:
+        # النتيجة سليمة في كل الحالات. تبقى في ملف JSON وفي تشغيل الطرفية للمطوّر.
         if result.ignored_job_lines:
-            st.warning("أسطر في وصف الوظيفة تم تجاهلها لأنها تبدو تعليمات للوكيل:")
-            for line in result.ignored_job_lines:
-                st.text(line)
+            st.caption(f"🛡️ تم تجاهل {len(result.ignored_job_lines)} سطر في وصف الوظيفة لأنه يبدو تعليمات للوكيل.")
         data = report.to_dict()
         data["score"] = score
+        data["notes"] = result.notes
+        data["ignored_job_lines"] = result.ignored_job_lines
         data["suggestions"] = [s.__dict__ for s in suggestions]
         st.download_button(
             "⬇️ تنزيل النتيجة (JSON)", json.dumps(data, ensure_ascii=False, indent=2),
