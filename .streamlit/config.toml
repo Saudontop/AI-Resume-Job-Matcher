@@ -1,10 +1,10 @@
 # ألوان الموقع (Streamlit يقرأ هذا الملف تلقائيًا)
 [theme]
 base = "dark"
-primaryColor = "#8B5CF6"
+primaryColor = "#7C66DC"
 backgroundColor = "#0B0F1A"
 secondaryBackgroundColor = "#131A2B"
-textColor = "#E5E7EB"
+textColor = "#D4D8E0"
 borderColor = "#1F2A44"
 
 [server]

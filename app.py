@@ -33,12 +33,12 @@ st.markdown(
 <style>
 :root {
     --bg: #0B0F1A; --panel: #131A2B; --panel-2: #0F1524; --border: rgba(148,163,184,.12);
-    --text: #E5E7EB; --muted: #94A3B8; --accent: #8B5CF6; --accent-2: #22D3EE;
+    --text: #D4D8E0; --muted: #8B95A7; --accent: #8B5CF6; --accent-2: #22D3EE;
 }
 .stApp {
     background:
-        radial-gradient(1000px 500px at 100% -10%, rgba(139,92,246,.18), transparent 60%),
-        radial-gradient(800px 400px at -10% 10%, rgba(34,211,238,.10), transparent 60%),
+        radial-gradient(1000px 500px at 100% -10%, rgba(139,92,246,.08), transparent 60%),
+        radial-gradient(800px 400px at -10% 10%, rgba(34,211,238,.04), transparent 60%),
         var(--bg);
     font-family: "Segoe UI", Tahoma, system-ui, sans-serif;
 }
@@ -54,21 +54,21 @@ header[data-testid="stHeader"] {background: transparent;}
 /* الرأس */
 .hero {
     position: relative; overflow: hidden; direction: rtl;
-    background: linear-gradient(135deg, rgba(139,92,246,.95) 0%, rgba(99,102,241,.9) 50%, rgba(34,211,238,.85) 100%);
-    color: #fff; padding: 2rem 2.2rem; border-radius: 22px; margin-bottom: 1.6rem;
-    box-shadow: 0 20px 50px -20px rgba(139,92,246,.55);
+    background: linear-gradient(135deg, #3E2F7F 0%, #2F3B85 55%, #1D5568 100%);
+    color: #EEF0F6; padding: 2rem 2.2rem; border-radius: 22px; margin-bottom: 1.6rem;
+    box-shadow: 0 16px 40px -24px rgba(0,0,0,.7);
 }
-.hero h1 {color: #fff; font-size: 2rem; font-weight: 800; margin: 0 0 .4rem 0; padding: 0;}
-.hero p {margin: 0; opacity: .92; font-size: 1.02rem;}
+.hero h1 {color: #F1F2F7; font-size: 2rem; font-weight: 800; margin: 0 0 .4rem 0; padding: 0;}
+.hero p {margin: 0; opacity: .8; font-size: 1.02rem;}
 .badges {margin-top: 1rem;}
-.badge {display: inline-block; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+.badge {display: inline-block; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
         padding: .25rem .7rem; border-radius: 99px; font-size: .82rem; margin-left: .4rem; backdrop-filter: blur(6px);}
 
 /* الأزرار والحقول */
 .stButton > button, .stDownloadButton > button {border-radius: 12px; font-weight: 700; transition: all .15s ease;}
 .stButton > button[kind="primary"] {
-    background: linear-gradient(135deg, #8B5CF6, #6366F1); border: none;
-    box-shadow: 0 10px 25px -10px rgba(139,92,246,.7);
+    background: linear-gradient(135deg, #6D4FD6, #4F52C9); border: none;
+    box-shadow: 0 8px 20px -12px rgba(0,0,0,.6);
 }
 .stButton > button:hover {transform: translateY(-1px);}
 .stTextArea textarea, .stTextInput input {border-radius: 12px !important;}
@@ -83,7 +83,7 @@ header[data-testid="stHeader"] {background: transparent;}
 .score-num {font-size: 3.2rem; font-weight: 800; line-height: 1; letter-spacing: -1px;}
 .score-label {color: var(--muted); margin-top: .35rem;}
 .bar {height: 10px; background: rgba(148,163,184,.15); border-radius: 99px; margin-top: .9rem; overflow: hidden;}
-.bar > div {height: 100%; border-radius: 99px; box-shadow: 0 0 12px currentColor;}
+.bar > div {height: 100%; border-radius: 99px; opacity: .85;}
 .stat {border-radius: 16px; padding: 1rem; text-align: center; color: var(--muted);}
 .stat b {display: block; font-size: 1.9rem; font-weight: 800;}
 .card {
@@ -93,14 +93,14 @@ header[data-testid="stHeader"] {background: transparent;}
 .card:hover {transform: translateX(-2px); border-color: rgba(139,92,246,.35);}
 .card .title {font-weight: 700; margin-bottom: .35rem; color: var(--text);}
 .tag {font-size: .72rem; padding: .12rem .55rem; border-radius: 99px; margin-right: .4rem;
-      background: rgba(139,92,246,.18); color: #C4B5FD; font-weight: 700;}
+      background: rgba(139,92,246,.12); color: #A99BE0; font-weight: 700;}
 .tag.opt {background: rgba(148,163,184,.14); color: var(--muted);}
 .quote {background: rgba(2,6,23,.6); border: 1px solid var(--border); border-radius: 10px; padding: .5rem .8rem; margin: .45rem 0;
-        direction: ltr; text-align: left; font-family: Consolas, "Cascadia Code", monospace; font-size: .88rem; color: #CBD5E1;}
+        direction: ltr; text-align: left; font-family: Consolas, "Cascadia Code", monospace; font-size: .88rem; color: #B4BDCB;}
 .reason {color: var(--muted); font-size: .92rem;}
 .chip {display: inline-block; padding: .3rem .8rem; margin: .2rem; border-radius: 99px; font-size: .88rem; font-weight: 700;}
-.chip.ok {background: rgba(16,185,129,.14); color: #34D399; border: 1px solid rgba(16,185,129,.3);}
-.chip.miss {background: rgba(239,68,68,.12); color: #F87171; border: 1px solid rgba(239,68,68,.3);}
+.chip.ok {background: rgba(16,185,129,.10); color: #6CC9A1; border: 1px solid rgba(16,185,129,.2);}
+.chip.miss {background: rgba(239,68,68,.09); color: #E08A8A; border: 1px solid rgba(239,68,68,.2);}
 
 /* التبويبات */
 .stTabs [data-baseweb="tab-list"] {gap: .3rem; border-bottom: 1px solid var(--border);}
@@ -110,7 +110,7 @@ header[data-testid="stHeader"] {background: transparent;}
     unsafe_allow_html=True,
 )
 
-COLORS = {MatchStatus.MATCHED: "#10B981", MatchStatus.PARTIAL: "#F59E0B", MatchStatus.MISSING: "#EF4444"}
+COLORS = {MatchStatus.MATCHED: "#3FB68B", MatchStatus.PARTIAL: "#D9A440", MatchStatus.MISSING: "#D9605F"}
 KIND_ICON = {"add": "➕", "clarify": "✏️", "wording": "🔤"}
 
 
@@ -280,7 +280,7 @@ if result:
         st.warning("ما لقينا متطلبات في وصف الوظيفة. تأكد أن المتطلبات مكتوبة كنقاط (- أو •).")
         st.stop()
 
-    color = "#10B981" if score >= 70 else "#F59E0B" if score >= 40 else "#EF4444"
+    color = "#3FB68B" if score >= 70 else "#D9A440" if score >= 40 else "#D9605F"
     c_score, c1, c2, c3 = st.columns([1.4, 1, 1, 1], gap="medium")
     c_score.markdown(
         f"""<div class="score-box"><div class="score-num" style="color:{color}">{score}%</div>
