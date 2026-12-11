@@ -8,6 +8,7 @@
 التشغيل من الطرفية:
     python -m src.agent.pipeline samples/fake_resume.pdf samples/fake_job.txt
     python -m src.agent.pipeline --llm     (المطابقة عبر Ollama المحلي)
+    python -m src.agent.pipeline --gemini  (المطابقة عبر Gemini، يحتاج GEMINI_API_KEY)
 """
 
 import sys
@@ -33,12 +34,20 @@ class AgentResult:
         return not self.validation_errors
 
 
-def run_agent(resume_text: str, job_text: str, use_llm: bool = False) -> AgentResult:
+def run_agent(
+    resume_text: str, job_text: str, use_llm: bool = False,
+    engine: str | None = None, gemini_api_key: str | None = None,
+) -> AgentResult:
+    """engine: "keywords" أو "ollama" أو "gemini". (use_llm=True تعني ollama)"""
+    engine = engine or ("ollama" if use_llm else "keywords")
     parsed = parse_job_description(job_text)                     # المرحلة 2
     notes: list[str] = []
-    if use_llm:                                                  # المرحلة 3
+    if engine == "ollama":                                       # المرحلة 3
         from .llm_matcher import smart_match
         report, notes = smart_match(parsed.requirements, resume_text)
+    elif engine == "gemini":
+        from .gemini_matcher import gemini_match
+        report, notes = gemini_match(parsed.requirements, resume_text, gemini_api_key)
     else:
         report = match_requirements(parsed.requirements, resume_text)
     errors = validate_report(report, resume_text)                # المرحلة 4
@@ -88,8 +97,8 @@ if __name__ == "__main__":
     from .pdf_reader import PdfReadError
 
     sys.stdout.reconfigure(encoding="utf-8")
-    args = [a for a in sys.argv[1:] if a != "--llm"]
-    use_llm = "--llm" in sys.argv
+    args = [a for a in sys.argv[1:] if a not in ("--llm", "--gemini")]
+    engine = "gemini" if "--gemini" in sys.argv else "ollama" if "--llm" in sys.argv else "keywords"
     resume_path = Path(args[0] if len(args) > 0 else "samples/fake_resume.pdf")
     job_path = Path(args[1] if len(args) > 1 else "samples/fake_job.txt")
 
@@ -99,6 +108,6 @@ if __name__ == "__main__":
         print(f"خطأ: {exc}")
         sys.exit(1)
 
-    mode = "Ollama" if use_llm else "كلمات مفتاحية"
+    mode = {"ollama": "Ollama", "gemini": "Gemini", "keywords": "كلمات مفتاحية"}[engine]
     print(f"السيرة: {resume_path}  |  الوظيفة: {job_path}  |  {mode}")
-    print_result(run_agent(resume_text, job_path.read_text(encoding="utf-8"), use_llm))
+    print_result(run_agent(resume_text, job_path.read_text(encoding="utf-8"), engine=engine))
