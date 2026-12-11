@@ -18,6 +18,7 @@ from src.agent.insights import generate_suggestions, match_score
 from src.agent.llm_matcher import DEFAULT_MODEL, is_available
 from src.agent.pdf_reader import PdfReadError, extract_text
 from src.agent.pipeline import run_agent
+from src.agent.quota import DailyQuota
 from src.agent.schemas import Importance, MatchStatus
 
 SAMPLES = Path(__file__).resolve().parent / "samples"
@@ -94,6 +95,19 @@ def gemini_key() -> str | None:
 GEMINI_LIMIT_PER_SESSION = 5  # حماية الحد المجاني من الاستهلاك
 
 
+def secret(name: str, default):
+    try:
+        return st.secrets.get(name, default)
+    except Exception:
+        return default
+
+
+@st.cache_resource
+def gemini_daily_quota() -> DailyQuota:
+    """عداد واحد مشترك لكل الزوار (cache_resource = نسخة وحدة للسيرفر كله)."""
+    return DailyQuota(int(secret("GEMINI_DAILY_LIMIT", 50)))
+
+
 # ---------- الشريط الجانبي ----------
 with st.sidebar:
     st.header("⚙️ الإعدادات")
@@ -166,9 +180,14 @@ if st.button("🔍 حلّل السيرة", type="primary", width="stretch"):
             st.error("لازم توافق على الإرسال إلى Google من الشريط الجانبي، أو اختر طريقة تحليل ثانية.")
             st.stop()
         if st.session_state.get("gemini_used", 0) >= GEMINI_LIMIT_PER_SESSION:
-            st.error("خلصت محاولات Gemini لهذه الجلسة. استخدم الكلمات المفتاحية أو حدّث الصفحة لاحقًا.")
+            st.error("خلصت محاولات Gemini لهذه الجلسة. استخدم الكلمات المفتاحية.")
             st.stop()
-        st.session_state.gemini_used = st.session_state.get("gemini_used", 0) + 1
+        if gemini_daily_quota().try_consume():
+            st.session_state.gemini_used = st.session_state.get("gemini_used", 0) + 1
+        else:
+            # حد اليوم للموقع كامل خلص: نكمل بالكلمات المفتاحية بدون ما نوقف الزائر
+            engine = "keywords"
+            st.info("Gemini وصل حده اليومي، فاستخدمنا التحليل السريع. جرّب Gemini بكرة.")
 
     hint = {"ollama": " (Ollama قد يأخذ دقيقة أو أكثر)", "gemini": " (Gemini)"}.get(engine, "")
     with st.spinner("الوكيل يحلل..." + hint):
