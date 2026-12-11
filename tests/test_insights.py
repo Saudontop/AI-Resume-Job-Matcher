@@ -3,7 +3,7 @@
 import unittest
 from pathlib import Path
 
-from src.agent.insights import generate_suggestions, match_score
+from src.agent.insights import ats_coverage, ats_keywords, generate_suggestions, match_score
 from src.agent.job_parser import parse_job_description
 from src.agent.matcher import match_requirements
 from src.agent.schemas import Importance, MatchReport, MatchStatus, Requirement, RequirementMatch
@@ -64,6 +64,24 @@ class TestSuggestions(unittest.TestCase):
         self.assertEqual(s.kind, "wording")
         self.assertIn("machine learning", s.text)
         self.assertIn("ml", s.text)
+
+
+
+class TestAtsKeywords(unittest.TestCase):
+    def test_sample_data(self):
+        resume = (SAMPLES / "fake_resume.txt").read_text(encoding="utf-8")
+        reqs = parse_job_description((SAMPLES / "fake_job.txt").read_text(encoding="utf-8")).requirements
+        kw = {k.term: k.found for k in ats_keywords(reqs, resume)}
+        self.assertTrue(kw["Python"])
+        self.assertFalse(kw["Docker"])
+        self.assertTrue(kw["AWS / GCP"])  # يكفي واحد منهم
+        self.assertEqual(ats_coverage(ats_keywords(reqs, resume)), 50)
+
+    def test_keeps_job_spelling_and_dedupes(self):
+        reqs = [Requirement("R1", "Python and SQL"), Requirement("R2", "Advanced python")]
+        terms = [k.term for k in ats_keywords(reqs, "")]
+        self.assertEqual(terms.count("Python"), 1)
+        self.assertNotIn("python", terms)
 
 
 if __name__ == "__main__":

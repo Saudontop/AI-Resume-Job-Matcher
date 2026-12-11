@@ -4,10 +4,11 @@
 خبرة ليست في السيرة، بل يقول لصاحبها كيف يوضح ما عنده فعلًا.
 """
 
+import re
 from dataclasses import dataclass
 
-from .matcher import YEARS, contains_word
-from .schemas import Importance, MatchReport, MatchStatus
+from .matcher import YEARS, contains_word, keyword_groups
+from .schemas import Importance, MatchReport, MatchStatus, Requirement
 
 # وزن كل متطلب في النسبة، وقيمة كل حكم
 IMPORTANCE_WEIGHT = {Importance.REQUIRED: 2, Importance.PREFERRED: 1}
@@ -101,3 +102,40 @@ def generate_suggestions(report: MatchReport, resume_text: str) -> list[Suggesti
             ))
 
     return suggestions
+
+
+# ---------- كلمات ATS ----------
+# أنظمة الفرز الآلي (ATS) تبحث عن نفس كلمات الوظيفة حرفيًا داخل السيرة.
+
+@dataclass
+class AtsKeyword:
+    term: str            # الكلمة كما كُتبت في الوظيفة
+    found: bool          # موجودة في السيرة؟
+    importance: Importance
+
+
+def _display_term(group: set[str], source_text: str) -> str:
+    """نعرض الكلمة بنفس كتابتها في وصف الوظيفة (Python بدل python)."""
+    for term in sorted(group):
+        match = re.search(rf"(?<!\w){re.escape(term)}(?!\w)", source_text, re.IGNORECASE)
+        if match:
+            return match.group(0)
+    return sorted(group)[0]
+
+
+def ats_keywords(requirements: list[Requirement], resume_text: str) -> list[AtsKeyword]:
+    seen: set[str] = set()
+    keywords: list[AtsKeyword] = []
+    for req in requirements:
+        for group in keyword_groups(req.text):
+            label = " / ".join(_display_term({t}, req.text) for t in sorted(group))
+            if label.lower() in seen:
+                continue
+            seen.add(label.lower())
+            found = any(contains_word(resume_text, t) for t in group)
+            keywords.append(AtsKeyword(label, found, req.importance))
+    return keywords
+
+
+def ats_coverage(keywords: list[AtsKeyword]) -> int | None:
+    return round(100 * sum(k.found for k in keywords) / len(keywords)) if keywords else None

@@ -14,7 +14,7 @@ from pathlib import Path
 import streamlit as st
 
 from src.agent.gemini_matcher import DEFAULT_GEMINI_MODEL, get_api_key
-from src.agent.insights import generate_suggestions, match_score
+from src.agent.insights import ats_coverage, ats_keywords, generate_suggestions, match_score
 from src.agent.llm_matcher import DEFAULT_MODEL, is_available
 from src.agent.pdf_reader import PdfReadError, extract_text
 from src.agent.pipeline import run_agent
@@ -64,6 +64,9 @@ header[data-testid="stHeader"] {background: transparent;}
 .quote {background: #F9FAFB; border-radius: 8px; padding: .5rem .8rem; margin: .4rem 0;
         direction: ltr; text-align: left; font-family: Consolas, monospace; font-size: .9rem; color: #374151;}
 .reason {color: #6B7280; font-size: .92rem;}
+.chip {display: inline-block; padding: .3rem .75rem; margin: .2rem; border-radius: 99px; font-size: .9rem; font-weight: 600;}
+.chip.ok {background: #D1FAE5; color: #065F46;}
+.chip.miss {background: #FEE2E2; color: #991B1B;}
 </style>
 """,
     unsafe_allow_html=True,
@@ -194,6 +197,7 @@ if st.button("🔍 حلّل السيرة", type="primary", width="stretch"):
         result = run_agent(resume_text, job_text, engine=engine, gemini_api_key=key)
     st.session_state.result = result
     st.session_state.suggestions = generate_suggestions(result.report, resume_text)
+    st.session_state.ats = ats_keywords(result.report.requirements, resume_text)
 
 # ---------- النتيجة ----------
 result = st.session_state.get("result")
@@ -223,8 +227,9 @@ if result:
 
     st.write("")
     suggestions = st.session_state.get("suggestions", [])
-    tab_res, tab_sug, tab_q, tab_more = st.tabs([
-        "📋 النتيجة", f"✍️ اقتراحات ({len(suggestions)})",
+    ats = st.session_state.get("ats", [])
+    tab_res, tab_sug, tab_ats, tab_q, tab_more = st.tabs([
+        "📋 النتيجة", f"✍️ اقتراحات ({len(suggestions)})", "🔑 كلمات ATS",
         f"❓ أسئلة المتابعة ({len(report.follow_up_questions)})", "⬇️ تفاصيل وتنزيل",
     ])
 
@@ -257,6 +262,29 @@ if result:
             with st.expander("📋 نسخ كل الاقتراحات"):
                 st.code("\n".join(f"- {s.text}" for s in suggestions), language=None)
 
+    with tab_ats:
+        coverage = ats_coverage(ats)
+        if coverage is None:
+            st.info("ما لقينا كلمات مهمة في وصف الوظيفة.")
+        else:
+            st.markdown(f"**تغطية الكلمات المفتاحية: {coverage}%**")
+            st.caption("أنظمة الفرز الآلي (ATS) تبحث عن نفس كلمات الوظيفة حرفيًا. "
+                       "أضف الناقصة فقط إذا عندك الخبرة فعلًا، وبنفس كتابتها.")
+            col_ok, col_missing = st.columns(2)
+            ordered = sorted(ats, key=lambda k: k.importance is not Importance.REQUIRED)
+            with col_ok:
+                st.markdown("##### ✅ موجودة في سيرتك")
+                chips = "".join(f'<span class="chip ok">{esc(k.term)}</span>' for k in ordered if k.found)
+                st.markdown(chips or "—", unsafe_allow_html=True)
+            with col_missing:
+                st.markdown("##### ❌ ناقصة")
+                chips = "".join(
+                    f'<span class="chip miss">{esc(k.term)}'
+                    f'{"" if k.importance is Importance.REQUIRED else " · إضافي"}</span>'
+                    for k in ordered if not k.found
+                )
+                st.markdown(chips or "ولا كلمة 👏", unsafe_allow_html=True)
+
     with tab_q:
         if report.follow_up_questions:
             for q in report.follow_up_questions:
@@ -278,6 +306,7 @@ if result:
         data["notes"] = result.notes
         data["ignored_job_lines"] = result.ignored_job_lines
         data["suggestions"] = [s.__dict__ for s in suggestions]
+        data["ats_keywords"] = [{"term": k.term, "found": k.found, "importance": k.importance.value} for k in ats]
         st.download_button(
             "⬇️ تنزيل النتيجة (JSON)", json.dumps(data, ensure_ascii=False, indent=2),
             file_name="match_report.json", mime="application/json",
