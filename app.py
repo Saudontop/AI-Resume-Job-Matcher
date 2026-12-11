@@ -15,6 +15,7 @@ import streamlit as st
 
 from src.agent.compare import compare_jobs
 from src.agent.gemini_matcher import DEFAULT_GEMINI_MODEL, get_api_key
+from src.agent.job_fetcher import JobFetchError, fetch_job_text
 from src.agent.insights import ats_coverage, ats_keywords, generate_suggestions, match_score
 from src.agent.llm_matcher import DEFAULT_MODEL, is_available
 from src.agent.pdf_reader import PdfReadError, extract_text
@@ -112,6 +113,18 @@ def gemini_daily_quota() -> DailyQuota:
     return DailyQuota(int(secret("GEMINI_DAILY_LIMIT", 50)))
 
 
+def load_job_from_url() -> None:
+    """يُستدعى عند ضغط زر الجلب، قبل رسم خانة الوصف، فنقدر نعبّيها."""
+    url = st.session_state.get("job_url", "").strip()
+    st.session_state.job_url_error = None
+    if not url:
+        return
+    try:
+        st.session_state.job_text = fetch_job_text(url)
+    except JobFetchError as exc:
+        st.session_state.job_url_error = str(exc)
+
+
 # ---------- الشريط الجانبي ----------
 with st.sidebar:
     st.header("⚙️ الإعدادات")
@@ -161,6 +174,11 @@ with col_resume:
     if st.session_state.use_sample_resume and uploaded is None:
         st.info("سيتم استخدام السيرة الوهمية (samples/fake_resume.pdf)")
 with col_job:
+    url_col, btn_col = st.columns([4, 1], vertical_alignment="bottom")
+    url_col.text_input("🔗 رابط الوظيفة (اختياري)", key="job_url", placeholder="https://...")
+    btn_col.button("جلب", on_click=load_job_from_url, width="stretch")
+    if st.session_state.get("job_url_error"):
+        st.error(st.session_state.job_url_error)
     job_text = st.text_area("📝 وصف الوظيفة", key="job_text", height=200,
                             placeholder="الصق وصف الوظيفة هنا، والأفضل يكون فيه نقاط للمتطلبات...")
     with st.expander("📊 قارن مع وظائف ثانية (اختياري)"):
