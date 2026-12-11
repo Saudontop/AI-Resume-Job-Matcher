@@ -13,6 +13,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from src.agent.gemini_matcher import DEFAULT_GEMINI_MODEL, get_api_key
 from src.agent.insights import generate_suggestions, match_score
 from src.agent.llm_matcher import DEFAULT_MODEL, is_available
 from src.agent.pdf_reader import PdfReadError, extract_text
@@ -78,15 +79,41 @@ def ollama_ready() -> bool:
     return is_available()
 
 
+def gemini_key() -> str | None:
+    """المفتاح من .streamlit/secrets.toml محليًا، أو من Secrets في Streamlit Cloud، أو من متغير البيئة."""
+    try:
+        secret = st.secrets.get("GEMINI_API_KEY")
+    except Exception:  # ما فيه ملف secrets أصلًا
+        secret = None
+    return get_api_key(secret)
+
+
+GEMINI_LIMIT_PER_SESSION = 5  # حماية الحد المجاني من الاستهلاك
+
+
 # ---------- الشريط الجانبي ----------
 with st.sidebar:
     st.header("⚙️ الإعدادات")
     ready = ollama_ready()
-    use_llm = st.toggle(
-        "🧠 تحليل أذكى عبر Ollama", value=False, disabled=not ready,
-        help=f"النموذج {DEFAULT_MODEL} يعمل على جهازك. أبطأ (1–3 دقائق) لكنه يفهم المعنى.",
-    )
-    st.caption("✅ Ollama جاهز" if ready else "⚪ Ollama غير شغال، التحليل بالكلمات المفتاحية")
+    key = gemini_key()
+    engines = {"keywords": "🔤 كلمات مفتاحية (سريع، بدون إنترنت)"}
+    if ready:
+        engines["ollama"] = f"🧠 Ollama على جهازك ({DEFAULT_MODEL})"
+    if key:
+        engines["gemini"] = f"✨ Gemini المجاني ({DEFAULT_GEMINI_MODEL})"
+    engine = st.radio("طريقة التحليل", list(engines), format_func=engines.get)
+
+    gemini_consent = False
+    if engine == "gemini":
+        st.warning(
+            "⚠️ Gemini يرسل نص السيرة ووصف الوظيفة إلى Google. في الخطة المجانية، "
+            "Google تستخدم المحتوى لتحسين منتجاتها. لا ترفع سيرة فيها معلومات حساسة."
+        )
+        gemini_consent = st.checkbox("فهمت وأوافق على الإرسال إلى Google")
+        used = st.session_state.get("gemini_used", 0)
+        st.caption(f"المحاولات المتبقية في هذه الجلسة: {GEMINI_LIMIT_PER_SESSION - used} من {GEMINI_LIMIT_PER_SESSION}")
+    if not ready and not key:
+        st.caption("⚪ Ollama غير شغال ومفتاح Gemini غير مضاف، فالتحليل بالكلمات المفتاحية فقط.")
     st.divider()
     if st.button("🧪 جرّب بالبيانات الوهمية", width="stretch"):
         st.session_state.job_text = (SAMPLES / "fake_job.txt").read_text(encoding="utf-8")
@@ -132,8 +159,18 @@ if st.button("🔍 حلّل السيرة", type="primary", width="stretch"):
         st.error(str(exc))
         st.stop()
 
-    with st.spinner("الوكيل يحلل..." + (" (Ollama قد يأخذ دقيقة أو أكثر)" if use_llm else "")):
-        result = run_agent(resume_text, job_text, use_llm)
+    if engine == "gemini":
+        if not gemini_consent:
+            st.error("لازم توافق على الإرسال إلى Google من الشريط الجانبي، أو اختر طريقة تحليل ثانية.")
+            st.stop()
+        if st.session_state.get("gemini_used", 0) >= GEMINI_LIMIT_PER_SESSION:
+            st.error("خلصت محاولات Gemini لهذه الجلسة. استخدم الكلمات المفتاحية أو حدّث الصفحة لاحقًا.")
+            st.stop()
+        st.session_state.gemini_used = st.session_state.get("gemini_used", 0) + 1
+
+    hint = {"ollama": " (Ollama قد يأخذ دقيقة أو أكثر)", "gemini": " (Gemini)"}.get(engine, "")
+    with st.spinner("الوكيل يحلل..." + hint):
+        result = run_agent(resume_text, job_text, engine=engine, gemini_api_key=key)
     st.session_state.result = result
     st.session_state.suggestions = generate_suggestions(result.report, resume_text)
 

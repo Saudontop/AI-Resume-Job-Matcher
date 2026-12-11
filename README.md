@@ -43,7 +43,7 @@
      └──────────┬────────────┘
                 ▼
      3. match_requirements
-        keywords  ─or─  Ollama (qwen2.5:3b, local)
+        keywords  ─or─  Ollama (local)  ─or─  Gemini (free tier)
                 ▼
      4. validate_report   ← every quote must exist verbatim
                 ▼
@@ -58,6 +58,7 @@
 | [`src/agent/job_parser.py`](src/agent/job_parser.py) | تحليل وصف الوظيفة إلى متطلبات |
 | [`src/agent/matcher.py`](src/agent/matcher.py) | المطابقة بالكلمات المفتاحية (بدون إنترنت) |
 | [`src/agent/llm_matcher.py`](src/agent/llm_matcher.py) | المطابقة عبر Ollama مع رجوع تلقائي للكلمات |
+| [`src/agent/gemini_matcher.py`](src/agent/gemini_matcher.py) | المطابقة عبر Gemini بنفس الحواجز |
 | [`src/agent/validation.py`](src/agent/validation.py) | التحقق من بنية النتيجة والاقتباسات |
 | [`src/agent/insights.py`](src/agent/insights.py) | نسبة التوافق والاقتراحات |
 | [`src/agent/schemas.py`](src/agent/schemas.py) | شكل النتيجة (dataclasses) |
@@ -91,6 +92,14 @@ py -m venv .venv
 
 > على جهاز بذاكرة 8GB وبدون كرت شاشة، التحليل ياخذ تقريبًا 1–3 دقائق.
 
+### ✨ Gemini المجاني (اختياري)
+
+1. خذ مفتاحًا مجانيًا من [Google AI Studio](https://aistudio.google.com/apikey).
+2. انسخ `.streamlit/secrets.toml.example` باسم `.streamlit/secrets.toml` وحط فيه المفتاح. الملف مستبعد من Git.
+3. على Streamlit Cloud: **Settings → Secrets** وأضف `GEMINI_API_KEY = "..."`.
+
+> ⚠️ في الخطة المجانية، Google تستخدم المحتوى المرسل لتحسين منتجاتها. لذلك الواجهة تطلب موافقة صريحة قبل الإرسال، ومحددة بـ5 محاولات لكل جلسة.
+
 ## 🧪 الاختبارات
 
 ```powershell
@@ -101,4 +110,4 @@ py -m venv .venv
 
 ## 🧰 التقنيات
 
-Python · Streamlit · PyMuPDF · Ollama (qwen2.5:3b) · unittest
+Python · Streamlit · PyMuPDF · Ollama (qwen2.5:3b) · Gemini API · unittest

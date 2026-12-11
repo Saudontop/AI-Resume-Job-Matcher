@@ -14,6 +14,7 @@ import os
 import re
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 
 from .matcher import evidence_lines, follow_up_question, match_requirement, match_requirements
 from .schemas import MatchReport, MatchStatus, Requirement, RequirementMatch
@@ -120,20 +121,27 @@ def _checked_match(item: dict, resume_normalized: str) -> RequirementMatch | Non
     return RequirementMatch(item["requirement_id"], status, quote, reason)
 
 
+# أي مزوّد (Ollama أو Gemini) هو دالة: (تعليمات النظام، رسالة المستخدم) -> نص JSON
+AskFn = Callable[[str, str], str]
+
+
+def ask_ollama(system: str, user: str, model: str = DEFAULT_MODEL) -> str:
+    return ollama_chat([{"role": "system", "content": system}, {"role": "user", "content": user}], model)
+
+
 def llm_match_requirements(
-    requirements: list[Requirement], resume_text: str, model: str = DEFAULT_MODEL
+    requirements: list[Requirement], resume_text: str, model: str = DEFAULT_MODEL,
+    ask: AskFn | None = None,
 ) -> tuple[MatchReport, list[str]]:
-    """يرجع (التقرير، ملاحظات). الملاحظات توضح وين رجعنا للمطابقة بالكلمات."""
+    """يرجع (التقرير، ملاحظات). الملاحظات توضح وين رجعنا للمطابقة بالكلمات.
+
+    ask: المزوّد. الافتراضي Ollama المحلي.
+    """
     if not requirements:
         return MatchReport([], [], []), []
 
-    raw = ollama_chat(
-        [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": build_user_message(requirements, resume_text)},
-        ],
-        model,
-    )
+    user_message = build_user_message(requirements, resume_text)
+    raw = ask(SYSTEM_PROMPT, user_message) if ask else ask_ollama(SYSTEM_PROMPT, user_message, model)
     try:
         items = json.loads(raw).get("matches", [])
     except (json.JSONDecodeError, AttributeError) as exc:
@@ -162,10 +170,11 @@ def llm_match_requirements(
 
 
 def smart_match(
-    requirements: list[Requirement], resume_text: str, model: str = DEFAULT_MODEL
+    requirements: list[Requirement], resume_text: str, model: str = DEFAULT_MODEL,
+    ask: AskFn | None = None,
 ) -> tuple[MatchReport, list[str]]:
     """يجرب النموذج أولًا، وإذا فشل يرجع للمطابقة بالكلمات بالكامل."""
     try:
-        return llm_match_requirements(requirements, resume_text, model)
+        return llm_match_requirements(requirements, resume_text, model, ask)
     except LLMUnavailable as exc:
         return match_requirements(requirements, resume_text), [f"{exc} — استخدمنا المطابقة بالكلمات."]
