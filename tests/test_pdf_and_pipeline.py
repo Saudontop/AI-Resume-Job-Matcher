@@ -47,5 +47,22 @@ class TestPdfReader(unittest.TestCase):
         self.assertEqual(len(result.ignored_job_lines), 1)
 
 
+
+class TestPdfLimits(unittest.TestCase):
+    def test_too_many_pages(self):
+        from src.agent import pdf_reader
+        with pymupdf.open() as doc:
+            for _ in range(pdf_reader.MAX_PAGES + 1):
+                doc.new_page().insert_text((50, 60), "Python")
+            data = doc.tobytes()
+        with self.assertRaises(PdfReadError):
+            extract_text(data)
+
+    def test_too_large(self):
+        from src.agent import pdf_reader
+        with self.assertRaises(PdfReadError):
+            extract_text(b"%PDF" + b"0" * (pdf_reader.MAX_FILE_BYTES + 1))
+
+
 if __name__ == "__main__":
     unittest.main()
