@@ -1,10 +1,15 @@
 # ألوان الموقع (Streamlit يقرأ هذا الملف تلقائيًا)
 [theme]
-base = "light"
-primaryColor = "#4F46E5"
-backgroundColor = "#F7F8FC"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1F2937"
+base = "dark"
+primaryColor = "#8B5CF6"
+backgroundColor = "#0B0F1A"
+secondaryBackgroundColor = "#131A2B"
+textColor = "#E5E7EB"
+borderColor = "#1F2A44"
+
+[server]
+# يرفض الملفات الكبيرة قبل ما توصل للكود (بالميجا)
+maxUploadSize = 5
 
 [browser]
 gatherUsageStats = false
