@@ -11,6 +11,7 @@
 
 import re
 
+from .arabic import EQUIVALENTS, equivalents_of, is_arabic, normalize, strip_prefix, term_regex
 from .job_parser import INJECTION_PATTERNS
 from .schemas import MatchReport, MatchStatus, Requirement, RequirementMatch
 from .validation import MAX_QUOTE_LENGTH
@@ -22,38 +23,64 @@ STOPWORDS = {
     "knowledge", "good", "solid", "ability", "familiarity", "framework", "web",
     "working", "proficiency", "understanding", "using",
     "خبرة", "في", "معرفة", "مهارات", "مهارة", "سنوات", "سنة", "و", "أو", "مع",
+    "على", "من", "إلى", "عن", "أن", "قدرة", "إجادة", "جيدة", "ممتازة", "قوية", "عالية",
+    "مستوى", "استخدام", "العمل", "عمل", "أدوات", "أداة", "لغة", "خبرات", "سنتين", "أكثر",
 }
+STOPWORDS = {normalize(w) for w in STOPWORDS}
 
 WORD = re.compile(r"[^\W\d_][\w+#.]*")
 YEARS = re.compile(r"(\d+)\s*\+?\s*(?:years?|سنوات|سنة)", re.IGNORECASE)
-OR_PAIR = re.compile(r"([^\W\d_][\w+#.]*)\s+(?:or|أو)\s+([^\W\d_][\w+#.]*)", re.IGNORECASE)
+OR_PAIR = re.compile(r"([^\W\d_][\w+#.]*)\s+(?:or|أو|او)\s+([^\W\d_][\w+#.]*)", re.IGNORECASE)
 LEADING_BULLET = re.compile(r"^(?:[-*•·]|\d+[.)])\s+")
+
+
+def _clean(word: str) -> str:
+    w = normalize(word).rstrip(".")
+    return strip_prefix(w) if is_arabic(w) else w
 
 
 def keyword_groups(text: str) -> list[set[str]]:
     """الكلمات المهمة في المتطلب، مجمّعة.
 
-    كل مجموعة تكفي أي كلمة منها. "AWS or GCP" تصير مجموعة واحدة {aws, gcp}.
+    كل مجموعة تكفي أي كلمة منها:
+    - "AWS or GCP" تصير مجموعة واحدة {aws, gcp}.
+    - "Python" تصير {python, بايثون}، و"تعلم الآلة" تصير {machine learning, تعلم اله}.
     """
+    text = normalize(text)
     groups: list[set[str]] = []
-    in_or_group: set[str] = set()
-    for a, b in OR_PAIR.findall(text):
-        pair = {a.lower().rstrip("."), b.lower().rstrip(".")} - STOPWORDS
-        if pair:
-            groups.append(pair)
-            in_or_group |= pair
+    used: set[str] = set()  # كلمات دخلت في مجموعة جاهزة
 
+    def add(group: set[str]) -> None:
+        if group and group not in groups:
+            groups.append(group)
+
+    # 1) مصطلحات معروفة من كلمتين أو أكثر (Machine Learning، تحليل البيانات...)
+    for group in EQUIVALENTS:
+        for term in group:
+            if " " in term and term_regex(term).search(text):
+                add(set(group))
+                used.update(_clean(w) for t in group for w in t.split())
+                break
+
+    # 2) "X or Y"
+    for a, b in OR_PAIR.findall(text):
+        pair = {_clean(a), _clean(b)} - STOPWORDS
+        if pair and not pair & used:
+            add(set().union(*(equivalents_of(t) for t in pair)))
+            used |= pair
+
+    # 3) باقي الكلمات، كل وحدة مع مرادفاتها
     for word in WORD.findall(text):
-        w = word.lower().rstrip(".")
-        if len(w) < 2 or w in STOPWORDS or w in in_or_group:
+        w = _clean(word)
+        if len(w) < 2 or w in STOPWORDS or w in used:
             continue
-        if {w} not in groups:
-            groups.append({w})
+        add(equivalents_of(w))
     return groups
 
 
 def contains_word(line: str, word: str) -> bool:
-    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", line, re.IGNORECASE) is not None
+    """هل المصطلح موجود ككلمة كاملة؟ (يتجاهل اختلاف الإملاء العربي والسوابق)"""
+    return term_regex(word).search(normalize(line)) is not None
 
 
 def evidence_lines(resume_text: str) -> list[str]:

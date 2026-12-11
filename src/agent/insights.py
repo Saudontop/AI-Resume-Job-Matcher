@@ -7,7 +7,8 @@
 import re
 from dataclasses import dataclass
 
-from .matcher import YEARS, contains_word, keyword_groups
+from .arabic import normalize, term_regex
+from .matcher import YEARS, _clean, contains_word, keyword_groups
 from .schemas import Importance, MatchReport, MatchStatus, Requirement
 
 # وزن كل متطلب في النسبة، وقيمة كل حكم
@@ -114,13 +115,25 @@ class AtsKeyword:
     importance: Importance
 
 
-def _display_term(group: set[str], source_text: str) -> str:
-    """نعرض الكلمة بنفس كتابتها في وصف الوظيفة (Python بدل python)."""
+def _display_terms(group: set[str], source_text: str) -> list[str]:
+    """الكلمات من المجموعة اللي فعلًا مكتوبة في الوظيفة، بنفس كتابتها (Python بدل python).
+
+    المرادفات (مثل بايثون) تُستخدم للبحث في السيرة، لكن ما نعرضها إذا ما كانت في الوظيفة.
+    """
+    shown = []
+    words = re.findall(r"[^\W\d_][\w+#.]*", source_text)
     for term in sorted(group):
-        match = re.search(rf"(?<!\w){re.escape(term)}(?!\w)", source_text, re.IGNORECASE)
-        if match:
-            return match.group(0)
-    return sorted(group)[0]
+        if " " in term:
+            match = re.search(re.escape(term), source_text, re.IGNORECASE)
+            if match:
+                shown.append(match.group(0))
+            elif term_regex(term).search(normalize(source_text)):
+                shown.append(term)
+            continue
+        original = next((w.rstrip(".") for w in words if _clean(w) == term), None)
+        if original:
+            shown.append(original)
+    return shown or [sorted(group)[0]]
 
 
 def ats_keywords(requirements: list[Requirement], resume_text: str) -> list[AtsKeyword]:
@@ -128,7 +141,7 @@ def ats_keywords(requirements: list[Requirement], resume_text: str) -> list[AtsK
     keywords: list[AtsKeyword] = []
     for req in requirements:
         for group in keyword_groups(req.text):
-            label = " / ".join(_display_term({t}, req.text) for t in sorted(group))
+            label = " / ".join(dict.fromkeys(_display_terms(group, req.text)))
             if label.lower() in seen:
                 continue
             seen.add(label.lower())
