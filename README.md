@@ -4,9 +4,9 @@
 
 *An AI agent that matches a PDF resume against a job description, backs every match with a verbatim quote, and never invents experience.*
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ai-resume-job-matcher-5ddhwnpczfytcrfil3wrzr.streamlit.app/)
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ai-resume-job-matcher-10.streamlit.app/)
 
-**🔗 جرّبه مباشرة:** https://ai-resume-job-matcher-5ddhwnpczfytcrfil3wrzr.streamlit.app/
+**🔗 جرّبه مباشرة:** https://ai-resume-job-matcher-10.streamlit.app/
 
 > في النسخة المنشورة يكون التحليل بالكلمات المفتاحية. التحليل الأذكى عبر Ollama يشتغل محليًا فقط (شوف التشغيل تحت).
 > اضغط **🧪 جرّب بالبيانات الوهمية** من الشريط الجانبي للتجربة السريعة.
