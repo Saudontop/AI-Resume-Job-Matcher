@@ -1,0 +1,10 @@
+# ألوان الموقع (Streamlit يقرأ هذا الملف تلقائيًا)
+[theme]
+base = "light"
+primaryColor = "#4F46E5"
+backgroundColor = "#F7F8FC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1F2937"
+
+[browser]
+gatherUsageStats = false

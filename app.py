@@ -1,0 +1,226 @@
+"""واجهة Streamlit للوكيل.
+
+التشغيل:
+    .\\.venv\\Scripts\\python.exe -m streamlit run app.py
+
+الواجهة ما فيها أي منطق تحليل: كل الشغل في src/agent/،
+والواجهة بس تستقبل الملفات وتعرض النتيجة.
+"""
+
+import html
+import json
+from pathlib import Path
+
+import streamlit as st
+
+from src.agent.insights import generate_suggestions, match_score
+from src.agent.llm_matcher import DEFAULT_MODEL, is_available
+from src.agent.pdf_reader import PdfReadError, extract_text
+from src.agent.pipeline import run_agent
+from src.agent.schemas import Importance, MatchStatus
+
+SAMPLES = Path(__file__).resolve().parent / "samples"
+
+st.set_page_config(page_title="AI Resume & Job Matcher", page_icon="📄", layout="wide")
+
+# ---------- التنسيق ----------
+st.markdown(
+    """
+<style>
+.block-container {max-width: 1100px; padding-top: 2rem;}
+.stApp [data-testid="stMarkdownContainer"], .stTextArea, .stAlert, [data-testid="stSidebar"] {
+    direction: rtl; text-align: right;
+}
+.hero {
+    background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+    color: #fff; padding: 1.6rem 2rem; border-radius: 18px; margin-bottom: 1.4rem; direction: rtl;
+}
+.hero h1 {color: #fff; font-size: 1.9rem; margin: 0 0 .3rem 0; padding: 0;}
+.hero p {margin: 0; opacity: .9;}
+.score-box {
+    background: #fff; border-radius: 18px; padding: 1.4rem; text-align: center;
+    box-shadow: 0 2px 12px rgba(31,41,55,.06); direction: rtl;
+}
+.score-num {font-size: 3rem; font-weight: 800; line-height: 1;}
+.score-label {color: #6B7280; margin-top: .3rem;}
+.bar {height: 10px; background: #E5E7EB; border-radius: 99px; margin-top: .9rem; overflow: hidden;}
+.bar > div {height: 100%; border-radius: 99px;}
+.stat {background: #fff; border-radius: 14px; padding: 1rem; text-align: center;
+       box-shadow: 0 2px 12px rgba(31,41,55,.06);}
+.stat b {display: block; font-size: 1.8rem;}
+.card {
+    background: #fff; border-radius: 14px; padding: 1rem 1.2rem; margin-bottom: .8rem;
+    border-right: 6px solid var(--c); box-shadow: 0 2px 10px rgba(31,41,55,.05); direction: rtl;
+}
+.card .title {font-weight: 700; margin-bottom: .35rem;}
+.tag {font-size: .75rem; padding: .1rem .55rem; border-radius: 99px; margin-right: .4rem;
+      background: #EEF2FF; color: #4338CA; font-weight: 600;}
+.tag.opt {background: #F3F4F6; color: #6B7280;}
+.quote {background: #F9FAFB; border-radius: 8px; padding: .5rem .8rem; margin: .4rem 0;
+        direction: ltr; text-align: left; font-family: Consolas, monospace; font-size: .9rem; color: #374151;}
+.reason {color: #6B7280; font-size: .92rem;}
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+COLORS = {MatchStatus.MATCHED: "#10B981", MatchStatus.PARTIAL: "#F59E0B", MatchStatus.MISSING: "#EF4444"}
+KIND_ICON = {"add": "➕", "clarify": "✏️", "wording": "🔤"}
+
+
+def esc(text: str) -> str:
+    """نص السيرة والوظيفة بيانات: نحوّله لنص آمن قبل عرضه داخل HTML."""
+    return html.escape(text or "")
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def ollama_ready() -> bool:
+    return is_available()
+
+
+# ---------- الشريط الجانبي ----------
+with st.sidebar:
+    st.header("⚙️ الإعدادات")
+    ready = ollama_ready()
+    use_llm = st.toggle(
+        "🧠 تحليل أذكى عبر Ollama", value=False, disabled=not ready,
+        help=f"النموذج {DEFAULT_MODEL} يعمل على جهازك. أبطأ (1–3 دقائق) لكنه يفهم المعنى.",
+    )
+    st.caption("✅ Ollama جاهز" if ready else "⚪ Ollama غير شغال، التحليل بالكلمات المفتاحية")
+    st.divider()
+    if st.button("🧪 جرّب بالبيانات الوهمية", width="stretch"):
+        st.session_state.job_text = (SAMPLES / "fake_job.txt").read_text(encoding="utf-8")
+        st.session_state.use_sample_resume = True
+    st.divider()
+    st.caption("🔒 الملف يُقرأ في الذاكرة فقط ولا يُحفظ. الوكيل لا يخترع خبرات: كل اقتباس يُفحص حرفيًا مقابل السيرة.")
+
+# ---------- الرأس ----------
+st.markdown(
+    """<div class="hero"><h1>📄 مطابقة السيرة الذاتية مع الوظيفة</h1>
+<p>ارفع سيرتك والصق وصف الوظيفة: نطلع لك المتطلبات المطابقة والناقصة، مع اقتراحات لتحسين سيرتك.</p></div>""",
+    unsafe_allow_html=True,
+)
+
+# ---------- المدخلات ----------
+st.session_state.setdefault("job_text", "")
+st.session_state.setdefault("use_sample_resume", False)
+
+col_resume, col_job = st.columns(2, gap="large")
+with col_resume:
+    uploaded = st.file_uploader("📎 السيرة الذاتية (PDF)", type=["pdf"])
+    if st.session_state.use_sample_resume and uploaded is None:
+        st.info("سيتم استخدام السيرة الوهمية (samples/fake_resume.pdf)")
+with col_job:
+    job_text = st.text_area("📝 وصف الوظيفة", key="job_text", height=200,
+                            placeholder="الصق وصف الوظيفة هنا، والأفضل يكون فيه نقاط للمتطلبات...")
+
+if st.button("🔍 حلّل السيرة", type="primary", width="stretch"):
+    if uploaded is not None:
+        pdf_source = uploaded.getvalue()
+    elif st.session_state.use_sample_resume:
+        pdf_source = SAMPLES / "fake_resume.pdf"
+    else:
+        st.error("ارفع ملف السيرة الذاتية أولًا.")
+        st.stop()
+    if not job_text.strip():
+        st.error("الصق وصف الوظيفة أولًا.")
+        st.stop()
+
+    try:
+        resume_text = extract_text(pdf_source)
+    except PdfReadError as exc:
+        st.error(str(exc))
+        st.stop()
+
+    with st.spinner("الوكيل يحلل..." + (" (Ollama قد يأخذ دقيقة أو أكثر)" if use_llm else "")):
+        result = run_agent(resume_text, job_text, use_llm)
+    st.session_state.result = result
+    st.session_state.suggestions = generate_suggestions(result.report, resume_text)
+
+# ---------- النتيجة ----------
+result = st.session_state.get("result")
+if result:
+    report = result.report
+    by_id = {r.id: r for r in report.requirements}
+    counts = {s: sum(m.status is s for m in report.matches) for s in MatchStatus}
+    score = match_score(report)
+
+    st.write("")
+    if score is None:
+        st.warning("ما لقينا متطلبات في وصف الوظيفة. تأكد أن المتطلبات مكتوبة كنقاط (- أو •).")
+        st.stop()
+
+    color = "#10B981" if score >= 70 else "#F59E0B" if score >= 40 else "#EF4444"
+    c_score, c1, c2, c3 = st.columns([1.4, 1, 1, 1], gap="medium")
+    c_score.markdown(
+        f"""<div class="score-box"><div class="score-num" style="color:{color}">{score}%</div>
+<div class="score-label">نسبة التوافق</div>
+<div class="bar"><div style="width:{score}%;background:{color}"></div></div></div>""",
+        unsafe_allow_html=True,
+    )
+    for col, status, label in [(c1, MatchStatus.MATCHED, "✅ مطابق"), (c2, MatchStatus.PARTIAL, "🟡 جزئي"),
+                               (c3, MatchStatus.MISSING, "❌ ناقص")]:
+        col.markdown(f'<div class="stat"><b style="color:{COLORS[status]}">{counts[status]}</b>{label}</div>',
+                     unsafe_allow_html=True)
+
+    st.write("")
+    suggestions = st.session_state.get("suggestions", [])
+    tab_res, tab_sug, tab_q, tab_more = st.tabs([
+        "📋 النتيجة", f"✍️ اقتراحات ({len(suggestions)})",
+        f"❓ أسئلة المتابعة ({len(report.follow_up_questions)})", "⬇️ تفاصيل وتنزيل",
+    ])
+
+    with tab_res:
+        order = {MatchStatus.MATCHED: 0, MatchStatus.PARTIAL: 1, MatchStatus.MISSING: 2}
+        for m in sorted(report.matches, key=lambda m: order[m.status]):
+            req = by_id[m.requirement_id]
+            tag = ('<span class="tag">أساسي</span>' if req.importance is Importance.REQUIRED
+                   else '<span class="tag opt">إضافي</span>')
+            quote = f'<div class="quote">“{esc(m.evidence_quote)}”</div>' if m.evidence_quote else ""
+            st.markdown(
+                f"""<div class="card" style="--c:{COLORS[m.status]}">
+<div class="title">{esc(m.requirement_id)} · {esc(req.text)} {tag}</div>{quote}
+<div class="reason">{esc(m.reason)}</div></div>""",
+                unsafe_allow_html=True,
+            )
+
+    with tab_sug:
+        if not suggestions:
+            st.success("سيرتك تغطي كل المتطلبات، ما عندنا اقتراحات 👏")
+        else:
+            st.caption("الاقتراحات مشروطة: أضف فقط الشي اللي عندك فعلًا. ما نكتب لك خبرة ما سويتها.")
+            for s in suggestions:
+                req = by_id[s.requirement_id]
+                st.markdown(
+                    f"""<div class="card" style="--c:#4F46E5"><div class="title">{KIND_ICON[s.kind]} {esc(req.text)}</div>
+<div>{esc(s.text)}</div></div>""",
+                    unsafe_allow_html=True,
+                )
+            with st.expander("📋 نسخ كل الاقتراحات"):
+                st.code("\n".join(f"- {s.text}" for s in suggestions), language=None)
+
+    with tab_q:
+        if report.follow_up_questions:
+            for q in report.follow_up_questions:
+                st.markdown(f'<div class="card" style="--c:#7C3AED">{esc(q)}</div>', unsafe_allow_html=True)
+        else:
+            st.success("ما فيه أسئلة متابعة.")
+
+    with tab_more:
+        if result.is_valid:
+            st.success("✔ التحقق: النتيجة سليمة وكل الاقتباسات موجودة حرفيًا في السيرة.")
+        else:
+            st.error("التحقق فشل:\n\n" + "\n".join(f"- {e}" for e in result.validation_errors))
+        for note in result.notes:
+            st.warning(note)
+        if result.ignored_job_lines:
+            st.warning("أسطر في وصف الوظيفة تم تجاهلها لأنها تبدو تعليمات للوكيل:")
+            for line in result.ignored_job_lines:
+                st.text(line)
+        data = report.to_dict()
+        data["score"] = score
+        data["suggestions"] = [s.__dict__ for s in suggestions]
+        st.download_button(
+            "⬇️ تنزيل النتيجة (JSON)", json.dumps(data, ensure_ascii=False, indent=2),
+            file_name="match_report.json", mime="application/json",
+        )
