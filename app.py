@@ -13,6 +13,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from src.agent.compare import compare_jobs
 from src.agent.gemini_matcher import DEFAULT_GEMINI_MODEL, get_api_key
 from src.agent.insights import ats_coverage, ats_keywords, generate_suggestions, match_score
 from src.agent.llm_matcher import DEFAULT_MODEL, is_available
@@ -136,6 +137,7 @@ with st.sidebar:
     st.divider()
     if st.button("🧪 جرّب بالبيانات الوهمية", width="stretch"):
         st.session_state.job_text = (SAMPLES / "fake_job.txt").read_text(encoding="utf-8")
+        st.session_state.job_text_2 = (SAMPLES / "fake_job_2.txt").read_text(encoding="utf-8")
         st.session_state.use_sample_resume = True
     st.divider()
     st.caption("🔒 الملف يُقرأ في الذاكرة فقط ولا يُحفظ. الوكيل لا يخترع خبرات: كل اقتباس يُفحص حرفيًا مقابل السيرة.")
@@ -149,6 +151,8 @@ st.markdown(
 
 # ---------- المدخلات ----------
 st.session_state.setdefault("job_text", "")
+st.session_state.setdefault("job_text_2", "")
+st.session_state.setdefault("job_text_3", "")
 st.session_state.setdefault("use_sample_resume", False)
 
 col_resume, col_job = st.columns(2, gap="large")
@@ -159,6 +163,12 @@ with col_resume:
 with col_job:
     job_text = st.text_area("📝 وصف الوظيفة", key="job_text", height=200,
                             placeholder="الصق وصف الوظيفة هنا، والأفضل يكون فيه نقاط للمتطلبات...")
+    with st.expander("📊 قارن مع وظائف ثانية (اختياري)"):
+        st.caption("نرتّب الوظائف من الأنسب لسيرتك للأقل. المقارنة بالكلمات المفتاحية للكل عشان تكون عادلة.")
+        extra_jobs = [
+            st.text_area("الوظيفة 2", key="job_text_2", height=120),
+            st.text_area("الوظيفة 3", key="job_text_3", height=120),
+        ]
 
 if st.button("🔍 حلّل السيرة", type="primary", width="stretch"):
     if uploaded is not None:
@@ -196,6 +206,8 @@ if st.button("🔍 حلّل السيرة", type="primary", width="stretch"):
     with st.spinner("الوكيل يحلل..." + hint):
         result = run_agent(resume_text, job_text, engine=engine, gemini_api_key=key)
     st.session_state.result = result
+    others = [j for j in extra_jobs if j.strip()]
+    st.session_state.comparison = compare_jobs(resume_text, [job_text, *others]) if others else None
     st.session_state.suggestions = generate_suggestions(result.report, resume_text)
     st.session_state.ats = ats_keywords(result.report.requirements, resume_text)
 
@@ -224,6 +236,20 @@ if result:
                                (c3, MatchStatus.MISSING, "❌ ناقص")]:
         col.markdown(f'<div class="stat"><b style="color:{COLORS[status]}">{counts[status]}</b>{label}</div>',
                      unsafe_allow_html=True)
+
+    comparison = st.session_state.get("comparison")
+    if comparison:
+        st.write("")
+        st.markdown("#### 📊 مقارنة الوظائف")
+        st.dataframe(
+            [{"الوظيفة": r.title, "التوافق": r.score or 0, "✅": r.matched, "🟡": r.partial,
+              "❌": r.missing, "كلمات ATS": f"{r.ats}%" if r.ats is not None else "—"} for r in comparison],
+            hide_index=True, width="stretch",
+            column_config={"التوافق": st.column_config.ProgressColumn("التوافق", format="%d%%", min_value=0, max_value=100)},
+        )
+        # العنوان من نص المستخدم: نعرضه كنص آمن بدل Markdown
+        st.markdown(f'<div class="reason">🏆 الأنسب لسيرتك: <b>{esc(comparison[0].title)}</b>. '
+                    'التفاصيل تحت للوظيفة الأولى.</div>', unsafe_allow_html=True)
 
     st.write("")
     suggestions = st.session_state.get("suggestions", [])

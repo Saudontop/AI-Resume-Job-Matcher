@@ -1,0 +1,15 @@
+Junior AI Engineer - Example Labs (sample data)
+
+We are hiring a Junior AI Engineer to build LLM-powered features.
+
+Requirements:
+- 1+ years of experience with Python
+- Experience with Machine Learning libraries (scikit-learn or PyTorch)
+- Knowledge of SQL and data analysis with Pandas
+- Experience building REST APIs (Flask or FastAPI)
+- Familiarity with Git and GitHub
+
+Nice to have:
+- Experience with LLMs or prompt engineering
+- Docker
+- Streamlit or other dashboard tools
