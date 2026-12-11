@@ -67,5 +67,35 @@ class TestLlmMatcher(unittest.TestCase):
         self.assertEqual(validate_report(report, RESUME), [])
 
 
+
+class TestYearsGuard(unittest.TestCase):
+    def test_matched_without_enough_years_becomes_partial(self):
+        reqs = [Requirement("R1", "2+ years of experience with Python")]
+        items = [{"requirement_id": "R1", "status": "matched", "evidence_quote": "Python, SQL", "reason": "x"}]
+        with fake_reply(items):
+            report, _ = llm_match_requirements(reqs, RESUME)
+        self.assertIs(report.matches[0].status, MatchStatus.PARTIAL)
+        self.assertIn("2+", report.matches[0].reason)
+
+    def test_matched_with_enough_years_stays(self):
+        reqs = [Requirement("R1", "2+ years building REST APIs")]
+        items = [{"requirement_id": "R1", "status": "matched",
+                  "evidence_quote": "Built REST APIs with Flask for 3 years", "reason": "x"}]
+        with fake_reply(items):
+            report, _ = llm_match_requirements(reqs, RESUME)
+        self.assertIs(report.matches[0].status, MatchStatus.MATCHED)
+
+
+class TestMissedEvidenceGuard(unittest.TestCase):
+    def test_missing_verdict_overridden_when_keywords_find_evidence(self):
+        reqs = [Requirement("R1", "Strong SQL skills")]
+        items = [{"requirement_id": "R1", "status": "missing", "evidence_quote": "", "reason": "x"}]
+        with fake_reply(items):
+            report, notes = llm_match_requirements(reqs, RESUME)
+        self.assertIs(report.matches[0].status, MatchStatus.MATCHED)
+        self.assertIn("SQL", report.matches[0].evidence_quote)
+        self.assertTrue(any("الكلمات المفتاحية لقت" in n for n in notes))
+
+
 if __name__ == "__main__":
     unittest.main()
