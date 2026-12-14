@@ -55,6 +55,7 @@ EQUIVALENTS: list[set[str]] = [
     {"teamwork", "عمل جماعي"},
     {"leadership", "قياده"},
     {"english", "انجليزيه", "انجليزي"},
+    {"sql", "اس كيو ال"},
     {"arabic", "عربيه", "عربي"},
     {"customer service", "خدمه عملاء"},
     {"marketing", "تسويق"},
