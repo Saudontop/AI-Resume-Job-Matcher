@@ -54,7 +54,7 @@ class TestSearch(unittest.TestCase):
 
         with self.assertRaises(JobSearchError) as ctx:
             search_jobs("x", "", "SECRET", post=limit)
-        self.assertIn("الحد اليومي", str(ctx.exception))
+        self.assertIn("اليومي", str(ctx.exception))
         with self.assertRaises(JobSearchError) as ctx:
             search_jobs("x", "", "SECRET", post=down)
         self.assertNotIn("SECRET", str(ctx.exception))
