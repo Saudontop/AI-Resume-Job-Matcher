@@ -48,6 +48,10 @@ class TestArabicMatching(unittest.TestCase):
         self.assertEqual(status["R3"], MatchStatus.MISSING)
         self.assertEqual(validate_report(report, ARABIC_RESUME), [])  # الاقتباس حرفي من السيرة
 
+    def test_sql_arabic_spelling(self):
+        report = match_requirements([Requirement("R1", "SQL")], "اشتغلت على اس كيو ال لمدة سنتين")
+        self.assertEqual(report.matches[0].status, MatchStatus.MATCHED)
+
     def test_arabic_job_arabic_resume(self):
         job = "المتطلبات:\n- خبرة في تحليل البيانات\n- إدارة المشاريع\n- مهارات التواصل\n\nيفضل:\n- اللغة الإنجليزية\n"
         reqs = parse_job_description(job).requirements
