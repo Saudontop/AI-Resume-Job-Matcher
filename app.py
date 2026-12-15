@@ -14,6 +14,7 @@ from pathlib import Path
 import streamlit as st
 
 from src.agent.compare import compare_jobs
+from src.agent.jobs_view import show_jobs
 from src.agent.gemini_matcher import DEFAULT_GEMINI_MODEL, get_api_key
 from src.agent.job_fetcher import JobFetchError, fetch_job_text
 from src.agent.insights import ats_coverage, ats_keywords, generate_suggestions, match_score
@@ -51,6 +52,9 @@ header[data-testid="stHeader"] {background: transparent;}
 }
 [data-testid="stSidebar"] {background: var(--panel-2); border-left: 1px solid var(--border);}
 
+[data-testid="stRadio"] [role="radiogroup"] {direction:rtl;flex-wrap:wrap}
+.stTextArea textarea {unicode-bidi:plaintext;text-align:start}
+.stTextInput input[placeholder="https://..."] {direction:ltr;text-align:left}
 /* الرأس */
 .hero {
     position: relative; overflow: hidden; direction: rtl;
@@ -160,6 +164,11 @@ def load_job_from_url() -> None:
     except JobFetchError as exc:
         st.session_state.job_url_error = str(exc)
 
+
+mode = st.radio("اختر الخدمة", ["قارن وخصّص سيرتك", "مطابقة مع وصف وظيفي"], horizontal=True, label_visibility="collapsed")
+if mode == "قارن وخصّص سيرتك":
+    show_jobs(SAMPLES / "fake_resume.pdf", gemini_key(), gemini_daily_quota, GEMINI_LIMIT_PER_SESSION)
+    st.stop()
 
 # ---------- الشريط الجانبي ----------
 with st.sidebar:

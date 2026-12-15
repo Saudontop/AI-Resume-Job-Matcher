@@ -54,7 +54,7 @@ def _http_error_message(exc: urllib.error.HTTPError) -> str:
     return f"Gemini رجع خطأ ({exc.code})."
 
 
-def make_gemini_ask(api_key: str, model: str = DEFAULT_GEMINI_MODEL):
+def make_gemini_ask(api_key: str, model: str = DEFAULT_GEMINI_MODEL, *, schema=RESPONSE_SCHEMA):
     """يرجع دالة ask(system, user) جاهزة لـ smart_match."""
 
     def ask(system: str, user: str) -> str:
@@ -62,7 +62,7 @@ def make_gemini_ask(api_key: str, model: str = DEFAULT_GEMINI_MODEL):
             "model": model,
             # التعليمات أولًا، والبيانات داخل وسوم <requirements> و<resume>
             "input": f"{system}\n\n{user}",
-            "response_format": {"type": "text", "mime_type": "application/json", "schema": RESPONSE_SCHEMA},
+            "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
         }).encode("utf-8")
         request = urllib.request.Request(
             GEMINI_URL, data=body, method="POST",
