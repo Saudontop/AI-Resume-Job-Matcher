@@ -76,6 +76,7 @@ def show_jobs(sample, key, quota, limit):
             if st.checkbox("استخدم سيرة مهندس بيانات تجريبية"):
                 source = sample.read_bytes()
             else:
+                st.info("ارفع سيرتك PDF (أو فعّل السيرة التجريبية) لتظهر خانات الإعلانات.")
                 return
         else:
             source = upload.getvalue()
