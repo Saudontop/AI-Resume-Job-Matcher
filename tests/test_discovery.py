@@ -43,16 +43,9 @@ class TestCards(unittest.TestCase):
         self.assertIn("محلل بيانات", cards[0])
         at.selectbox[0].select("الرياض").run()
         self.assertIn("(1)", at.subheader[0].value)
-        at.toggle[0].set_value(False).run()
+        at.radio[0].set_value("مطابقة مع وصف وظيفي").run()
         self.assertFalse(at.exception)
-        self.assertEqual(len(at.radio), 0)  # صفحة وحدة بدون اختيار خدمة
-        self.assertTrue(at.info)  # يطلب رفع سيرة قبل ما تظهر الخانات
-
-    def test_single_page_has_compare_button(self):
-        from streamlit.testing.v1 import AppTest
-        at = AppTest.from_file("../app.py", default_timeout=15).run()
-        at.checkbox[0].set_value(True).run()
-        self.assertTrue(any(b.label == "قارن الإعلانات" for b in at.button))
+        self.assertTrue(at.text_area)
 
 
 
