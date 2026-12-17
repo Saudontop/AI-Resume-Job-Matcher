@@ -38,7 +38,7 @@ class ResumeEditorTests(unittest.TestCase):
             before, after = "- Built 3 SQL reports.", "- Created 3 SQL reports."
             factory.return_value.return_value = json.dumps({"edits":[{"before":before,"after":after}]})
             at.text_area[-1].set_value(before).run()
-            at.checkbox[-1].set_value(True).run()
+            next(c for c in at.checkbox if c.label.startswith("أوافق على إرسال")).check().run()
             at.button[-1].click().run()
             self.assertEqual(at.text_area[-1].value, before)
             at.button[-1].click().run()
