@@ -1,6 +1,5 @@
 import unittest
-from src.agent.discovery import DEMO, rank, suggest
-from src.agent.job_search import JobListing
+from src.agent.discovery import DEMO, JobListing, rank, suggest
 
 
 class TestDiscovery(unittest.TestCase):

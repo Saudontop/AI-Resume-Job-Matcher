@@ -1,9 +1,20 @@
-"""Local, explainable coverage of recognized skills in Jooble snippets."""
+"""Local, explainable coverage of recognized skills in pasted job listings."""
 import re
 from collections import Counter
+from dataclasses import dataclass
 
 from .arabic import normalize, term_regex, equivalents_of
-from .job_search import JobListing
+
+
+@dataclass
+class JobListing:
+    title: str
+    company: str
+    location: str
+    snippet: str   # نص الإعلان (نص عادي)
+    link: str      # معرّف الإعلان
+    salary: str = ""
+    posted: str = ""
 
 SKILLS = "SQL|Python|ETL|Pandas|Git|AWS|Docker|Azure|GCP|Spark|Airflow|Excel|Power BI|Tableau|Java|JavaScript|React|HTML|CSS|Flask|Django|REST API|SAP|ERP|CRM|SEO|Google Ads|Figma|AutoCAD|Revit|IFRS|Marketing|Accounting|Sales|Customer Service|Project Management|Machine Learning|Data Analysis|Kubernetes|Linux|C++|C#|Oracle|Payroll|Recruitment|Nursing|Logistics|Procurement|Cybersecurity".split("|")
 ALIASES = {"AWS": ["Amazon Web Services", "Amazon S3", "Amazon EC2", "Amazon RDS"], "Power BI": ["PowerBI", "باور بي آي"],

@@ -67,7 +67,7 @@ def show_jobs(sample, key, quota, limit):
     demo = st.toggle("جرّب بسيرة وإعلانات وهمية", value=False)
     manual = not demo
     if demo:
-        st.caption("معاينة تفاعلية • غيّر المهارات أو المدينة لتجربة الترتيب دون الاتصال بـ Jooble.")
+        st.caption("معاينة تفاعلية • غيّر المهارات أو المدينة لتجربة الترتيب.")
         source = sample.read_bytes()
     else:
         st.caption("المقارنة على خادم التطبيق. لا يُرسل النص إلى Google إلا إذا اخترت تحسين الصياغة ووافقت على الإرسال.")
