@@ -94,12 +94,16 @@ def show_jobs(sample, key, quota, limit):
     elif manual:
         st.caption("ضع المسمى في أول سطر ثم الوصف تحته. افصل الإعلانات بوضع كل إعلان في خانة مستقلة.")
         count = st.number_input("عدد الإعلانات", min_value=1, max_value=5, value=2, step=1)
-        descriptions = [st.text_area(f"الإعلان {i+1}", key=f"pasted_{i}", height=130,
-                                     max_chars=12000, placeholder="محلل بيانات — الرياض\nالمهارات المطلوبة SQL وExcel وPower BI")
-                        for i in range(count)]
+        with st.form("compare_form", border=False):
+            fields = [st.text_area(f"الإعلان {i+1}", key=f"pasted_{i}", height=130,
+                                   max_chars=12000, placeholder="محلل بيانات — الرياض\nالمهارات المطلوبة SQL وExcel وPower BI")
+                      for i in range(count)]
+            if st.form_submit_button("قارن الإعلانات", type="primary", width="stretch"):
+                st.session_state.compared_ads = fields
+        descriptions = st.session_state.get("compared_ads", [])[:count]
         jobs = pasted_jobs(descriptions)
         if not jobs:
-            st.info("الصق وصف وظيفة واحدة للتخصيص، أو عدة أوصاف للمقارنة.")
+            st.info("الصق وصف وظيفة واحدة للتخصيص، أو عدة أوصاف للمقارنة، ثم اضغط «قارن الإعلانات».")
             return
         if len(jobs) < sum(bool(d.strip()) for d in descriptions):
             st.caption("استبعدنا الإعلانات المكررة من الترتيب.")

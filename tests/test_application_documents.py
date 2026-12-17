@@ -24,7 +24,8 @@ class TestApplicationDocuments(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         at = AppTest.from_file("../app.py", default_timeout=25).run()
         at.checkbox[0].check().run()
-        at.text_area[0].set_value("Data Analyst\nSQL Excel Python").run()
+        at.text_area[0].set_value("Data Analyst\nSQL Excel Python")
+        next(b for b in at.button if b.label == "قارن الإعلانات").click().run()
         at.radio(key="pdf_theme").set_value("مختصر")
         at.toggle(key="letter_enabled").set_value(True).run()
         at.text_input[0].set_value("Sara")

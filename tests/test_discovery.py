@@ -69,7 +69,9 @@ class TestPastedJobs(unittest.TestCase):
             at = AppTest.from_file("../app.py", default_timeout=15).run()
             at.checkbox[0].set_value(True).run()
             at.text_area[0].set_value("مطور\nJava React Git")
-            at.text_area[1].set_value("بيانات\nSQL Python AWS").run()
+            at.text_area[1].set_value("بيانات\nSQL Python AWS")
+            self.assertEqual(len([m for m in at.markdown if 'class="job-head"' in m.value]), 0)  # بدون زر ما في نتائج
+            next(b for b in at.button if b.label == "قارن الإعلانات").click().run()
             self.assertFalse(at.exception)
             cards = [m.value for m in at.markdown if 'class="job-head"' in m.value]
             self.assertEqual(len(cards), 2)
